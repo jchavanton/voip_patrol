@@ -15,6 +15,7 @@ All play/dtmf behaviour is driven by the test-supplied blocks.
             code="{{ accept_code | default(200) }}"
             reason="{{ accept_reason | default('OK') }}"
             ring_duration="{{ ring_duration | default(1) }}"
+            {% if early_media | default(false) %}early_media="true"{% endif %}
             hangup="{{ hangup_s | default(3) }}"
             rtp_stats="true"
             {% if detect_tone_freqs is defined %}
@@ -34,6 +35,7 @@ All play/dtmf behaviour is driven by the test-supplied blocks.
             expected_cause_code="{{ expected_cause_code | default(200) }}"
             hangup="{{ hangup_s | default(3) }}"
             rtp_stats="true"
+            {% if record_early | default(false) %}record_early="true"{% endif %}
             {% if energy_stats | default(false) %}energy_stats="true"{% endif %}>
       {% block call_play %}{% endblock %}
     </action>

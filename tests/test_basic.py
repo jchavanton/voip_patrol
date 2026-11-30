@@ -350,3 +350,35 @@ def test_unknown_play_type_is_noisy_but_safe(run_scenario):
         "parser should log an error line for unknown <play type>; "
         f"not found in vp.log\nlog tail:\n{r.log_text[-2000:]}"
     )
+
+
+def test_record_early_media(run_scenario):
+    """UAS answers 183 with SDP (early_media) and rings 2 s before 200 OK;
+    the UAC has record_early="true". The recorder must start in EARLY, so
+    an early_*.wav file is written under --record-dir and covers both the
+    early and the answered part of the call (no second record_*.wav).
+    """
+    r = run_scenario(
+        "basic_call.xml.j2",
+        early_media=True,
+        ring_duration=2,
+        record_early=True,
+        hangup_s=3,
+    )
+    assert r.exit_code == 0, f"voip_patrol exited {r.exit_code}"
+    call = _entries(r.results, "call")
+    assert call and call[0]["result"] == "PASS", f"call failed: {call}"
+
+    early = list(r.workdir.glob("early_*_rec.wav"))
+    assert len(early) == 1, (
+        f"expected one early_*_rec.wav, got {early}; "
+        "record_early did not start the recorder in EARLY"
+    )
+    assert not list(r.workdir.glob("record_*_rec.wav")), (
+        "a second recording was opened on CONFIRMED"
+    )
+    # ~5 s of 8 kHz 16-bit mono is ~80 KB; anything well past the 44-byte
+    # WAV header means the recorder was actually connected to the call.
+    assert early[0].stat().st_size > 16000, (
+        f"{early[0]} is only {early[0].stat().st_size} bytes"
+    )

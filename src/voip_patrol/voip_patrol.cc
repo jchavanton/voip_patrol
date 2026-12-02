@@ -923,6 +923,21 @@ void TestCall::onCallMediaState(OnCallMediaStateParam &prm) {
 	if (test && detect_tone && ci.state != PJSIP_INV_STATE_DISCONNECTED) {
 		start_tone_detector(this, ci.id);
 	}
+	// record_early: start recording as soon as media is up in EARLY
+	// (180/183 with SDP). The same recorder keeps running after answer,
+	// so the CONFIRMED path in onCallState sees is_recording_running and
+	// does not open a second file. Once recording, also reconnect on any
+	// later media update: if pjsua recreates the stream (e.g. the 200 OK
+	// SDP differs from the 183), the call gets a new conf slot and the
+	// old recorder connection is lost. record_call reuses the existing
+	// recorder and pjsua_conf_connect is a no-op when already connected.
+	if (test && ci.state != PJSIP_INV_STATE_DISCONNECTED &&
+	    ((test->record_early && ci.state == PJSIP_INV_STATE_EARLY) || test->is_recording_running)) {
+		// The prefix only applies when the recorder is created here.
+		if (record_call("early_", this, ci.id, test->remote_user.c_str()) == PJ_SUCCESS) {
+			test->is_recording_running = true;
+		}
+	}
 }
 
 void TestCall::onCallMediaUpdate(OnCallMediaStateParam &prm) {

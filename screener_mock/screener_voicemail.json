@@ -1,0 +1,6 @@
+{"scenario": "screener_voicemail", "seconds": 36.259750, "phrases": [
+  {"phrase": "screen_prompt", "at": 0.500000, "text": "Hi, if you record your name and reason for calling, I'll see if this person is available."},
+  {"phrase": "screen_hold", "at": 10.188875, "text": "Thanks, please stay on the line."},
+  {"phrase": "screen_unavail", "at": 22.522500, "text": "I'm sorry, the person you're calling is not available."},
+  {"phrase": "vm_after_screen", "at": 26.428750, "text": "Please leave a message after the tone."}
+]}

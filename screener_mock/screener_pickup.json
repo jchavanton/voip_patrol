@@ -1,0 +1,6 @@
+{"scenario": "screener_pickup", "seconds": 37.157250, "phrases": [
+  {"phrase": "screen_prompt", "at": 0.500000, "text": "Hi, if you record your name and reason for calling, I'll see if this person is available."},
+  {"phrase": "screen_hold", "at": 10.188875, "text": "Thanks, please stay on the line."},
+  {"phrase": "pickup_hello", "at": 27.522500, "text": "Hello?"},
+  {"phrase": "pickup_name", "at": 29.823625, "text": "Hi, this is Sam speaking."}
+]}

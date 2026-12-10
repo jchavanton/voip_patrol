@@ -1,0 +1,8 @@
+screen_prompt|Hi, if you record your name and reason for calling, I'll see if this person is available.
+screen_hold|Thanks, please stay on the line.
+pickup_hello|Hello?
+pickup_name|Hi, this is Sam speaking.
+screen_unavail|I'm sorry, the person you're calling is not available.
+vm_after_screen|Please leave a message after the tone.
+human_greet|Hello, this is Sam speaking, who's calling?
+vm_greet|You have reached the voicemail of Sam. Please leave your message after the tone.

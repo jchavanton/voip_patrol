@@ -722,7 +722,7 @@ void Action::do_accept_message(vector<ActionParam> &params, vector<ActionCheck> 
 	acc->testAccept = test;
 }
 
-void Action::do_accept(vector<ActionParam> &params, vector<ActionCheck> &checks, pj::SipHeaderVector &x_headers, const PlayConfig &play) {
+void Action::do_accept(vector<ActionParam> &params, vector<ActionCheck> &checks, pj::SipHeaderVector &x_headers, const PlaySet &play) {
 	string type {"accept"};
 	string account_name {};
 	string transport {};

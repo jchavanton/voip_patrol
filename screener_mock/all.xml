@@ -1,0 +1,25 @@
+<config>
+  <actions>
+    <action type="codec" disable="all"/>
+    <action type="codec" enable="pcmu" priority="250"/>
+    <action type="codec" enable="pcma" priority="249"/>
+    <!-- Every screener-mock scenario on one accept, chosen by the called
+         user: dial sip:screener_pickup@..., sip:human@..., etc. Any other
+         number gets screener_pickup. Needs <play called="...">. All WAVs
+         are 38 s, so one hangup under it fits them all. -->
+    <action type="accept"
+            account="default"
+            label="screener-mock"
+            code="200" reason="OK"
+            ring_duration="2"
+            hangup="37"
+            rtp_stats="true">
+      <play type="file" value="screener_mock/screener_pickup.wav"/>
+      <play type="file" called="^screener_pickup$" value="screener_mock/screener_pickup.wav"/>
+      <play type="file" called="^screener_voicemail$" value="screener_mock/screener_voicemail.wav"/>
+      <play type="file" called="^human$" value="screener_mock/human.wav"/>
+      <play type="file" called="^voicemail$" value="screener_mock/voicemail.wav"/>
+    </action>
+    <action type="wait" ms="-1"/>
+  </actions>
+</config>

@@ -5,13 +5,13 @@
     <action type="codec" enable="pcma" priority="249"/>
     <!-- Screener mock "screener_voicemail": answer any number and play the scripted
          timeline. The player loops, so hangup stays under the WAV length
-         (36.25 s). See screener_mock/README.md. -->
+         (38 s). See screener_mock/README.md. -->
     <action type="accept"
             account="default"
             label="screener-mock-screener_voicemail"
             code="200" reason="OK"
             ring_duration="2"
-            hangup="35"
+            hangup="37"
             rtp_stats="true">
       <play type="file" value="screener_mock/screener_voicemail.wav"/>
     </action>

@@ -9,7 +9,12 @@
 #
 # The phrases were rendered once with Piper (en_US-amy-medium); to change
 # the wording, re-render phrases/<name>.wav at 8 kHz and rerun this.
+#
+# Every scenario is padded with silence to the same LENGTH, so one accept
+# can serve them all (<play called="...">) under a single hangup: the
+# player loops, and a shorter file would restart before the hangup.
 set -eu
+LENGTH=${LENGTH:-38}
 cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -31,7 +36,7 @@ build() {
 		parts="$parts $p"
 	done
 	# shellcheck disable=SC2086
-	sox -D $parts "$out.wav"
+	sox -D $parts "$out.wav" pad 0 "$(echo "$LENGTH - $at" | bc)"
 	printf '{"scenario": "%s", "seconds": %s, "phrases": [%s\n]}\n' \
 		"$out" "$(soxi -D "$out.wav")" "$tl" > "$out.json"
 	rm -f $parts

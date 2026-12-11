@@ -382,3 +382,32 @@ def test_record_early_media(run_scenario):
     assert early[0].stat().st_size > 16000, (
         f"{early[0]} is only {early[0].stat().st_size} bytes"
     )
+
+
+@pytest.mark.parametrize("called_regex, audible", [
+    ("^callee$", True),   # matches the Request-URI user: the wav plays
+    ("^cal", True),       # unanchored at the end: regex_search
+    ("^nobody$", False),  # no match: the default <play type="silence">
+])
+def test_play_called_regex(run_scenario, voice_ref_dir, called_regex, audible):
+    """<play called="regex"> on accept: the alternative replaces the
+    default <play> only when the regex matches the called user. The
+    caller's Rx voice frames tell which one the UAS played."""
+    r = run_scenario(
+        "play_called.xml.j2",
+        called_regex=called_regex,
+        energy_stats=True,
+        hangup_s=4,
+    )
+    assert r.exit_code == 0, f"voip_patrol exited {r.exit_code}"
+    call = _entries(r.results, "call")
+    assert call and call[0]["result"] == "PASS", f"call failed: {call}"
+    rx = (call[0].get("rtp_stats") or [{}])[0].get("Rx", {})
+    if audible:
+        assert rx.get("voice_frames", 0) > 0, (
+            f"called matched [{called_regex}] but the UAS sent no audio: Rx={rx}"
+        )
+    else:
+        assert rx.get("voice_frames", 0) == 0, (
+            f"called did not match [{called_regex}] but the UAS sent audio: Rx={rx}"
+        )

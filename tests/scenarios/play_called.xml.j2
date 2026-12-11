@@ -1,0 +1,10 @@
+{% extends "basic_call.xml.j2" %}
+{#
+The UAS picks its audio by the called user ("callee", from the call
+action's callee="callee@..."): the wav when called_regex matches it,
+silence otherwise.
+#}
+{% block accept_play %}
+      <play type="silence"/>
+      <play type="file" called="{{ called_regex }}" value="voice_ref_files/reference_8000.wav"/>
+{% endblock %}

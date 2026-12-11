@@ -321,7 +321,7 @@ class TestAccount : public Account {
 		bool record_tx {false};
 		bool hangup_on_tone {true};
 		std::vector<unsigned> tones;  // non-empty = detect_tone enabled
-		PlayConfig play;
+		PlaySet play;
 		bool unregistering {false};
 		string force_contact;
 		bool early_media {false};

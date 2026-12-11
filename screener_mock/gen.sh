@@ -49,7 +49,7 @@ build screener_pickup  sil:0.5 screen_prompt sil:4 screen_hold sil:15 \
 
 # Screener, then the callee does not answer: voicemail after a 10 s hold.
 build screener_voicemail sil:0.5 screen_prompt sil:4 screen_hold sil:10 \
-	screen_unavail sil:0.4 vm_after_screen sil:0.3 beep:1 sil:6
+	screen_unavail sil:1.2 vm_after_screen sil:0.3 beep:1 sil:6
 
 # A person answers directly.
 build human sil:0.5 human_greet sil:10

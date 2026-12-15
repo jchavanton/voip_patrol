@@ -44,6 +44,18 @@ struct PlayConfig {
 	string dtmf;                  // independent of kind
 };
 
+/* Every <play> tag of an <action>: the tags without a called="..."
+ * attribute fold into dflt; the tags sharing one called regex fold into
+ * one alternative, kept in order of first appearance. On an incoming
+ * call the first alternative whose regex matches the called user (the
+ * Request-URI user part) replaces dflt whole; with no match, dflt plays.
+ * Only accept resolves alternatives: call uses dflt. */
+struct PlaySet {
+	PlayConfig dflt;
+	vector<pair<string, PlayConfig>> by_called;
+	const PlayConfig &resolve(const string &called) const;
+};
+
 struct ActionParam {
 	ActionParam(string name, bool required, APType type, string s_val="", int i_val=0, float f_val=0.0, bool b_val=false)
                  : type(type), required(required), name(name), i_val(i_val), s_val(s_val), f_val(f_val) , b_val(b_val) {}
@@ -67,7 +79,7 @@ class Action {
 			void do_message(vector<ActionParam> &params, vector<ActionCheck> &checks, pj::SipHeaderVector &x_headers);
 			void do_accept_message(vector<ActionParam> &params, vector<ActionCheck> &checks, pj::SipHeaderVector &x_headers);
 			void do_call(vector<ActionParam> &params, vector<ActionCheck> &checks, pj::SipHeaderVector &x_headers, const PlayConfig &play);
-			void do_accept(vector<ActionParam> &params, vector<ActionCheck> &checks, pj::SipHeaderVector &x_headers, const PlayConfig &play);
+			void do_accept(vector<ActionParam> &params, vector<ActionCheck> &checks, pj::SipHeaderVector &x_headers, const PlaySet &play);
 			void do_wait(vector<ActionParam> &params);
 			void do_register(vector<ActionParam> &params, vector<ActionCheck> &checks, pj::SipHeaderVector &x_headers);
 			void do_alert(vector<ActionParam> &params);

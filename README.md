@@ -583,6 +583,19 @@ Audio playback and DTMF for an `<action type="accept"/>` or `<action type="call"
 </action>
 ```
 
+#### Choosing the play by the called number (accept only)
+
+A `<play>` tag with a `called="<regex>"` attribute applies only when the regex matches the called id of the incoming call: the user part of the INVITE's Request-URI (the whole URI when it is not `sip:`/`sips:`, a `tel:` number say). The match is a search, not a full match: anchor with `^…$` for an exact number. Tags that share the same `called` value form one alternative, folded with the rules above. On each incoming call, the first alternative whose regex matches replaces the tags without `called` entirely, DTMF included. When none matches, the tags without `called` apply. A regex that does not compile is logged and its tag ignored. On `<action type="call"/>`, tags with `called` are ignored, with a warning.
+
+```xml
+<action type="accept" account="default" code="200" hangup="30">
+  <play type="silence"/>                                            <!-- any other number -->
+  <play type="file" called="^1555000100[0-9]$" value="human.wav"/>  <!-- 15550001000-15550001009 -->
+  <play type="file" called="^vm" value="voicemail.wav"/>
+  <play type="dtmf" called="^vm" value="W1"/>
+</action>
+```
+
 > ⚠ **Upgrading from voip_patrol 0.x?** The `<play>` sub-tag and the `detect_tone` consolidation are breaking XML changes introduced in 1.0. See [Migration to version 1.x](#migration-to-version-1x) at the end of this README.
 
 ### register command parameters

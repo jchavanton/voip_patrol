@@ -33,6 +33,7 @@ static void detach_meter_sink(TestCall *call);
 #include "pj_util.hpp"
 #include <pjsua-lib/pjsua_internal.h>
 #include <algorithm>
+#include <regex>
 
 using namespace pj;
 
@@ -160,44 +161,108 @@ static void parse_play_tones_value(const std::string &s, PlayConfig &cfg) {
 	}
 }
 
-/* Walk every <play> child of an <action> element and fold the results into
- * one PlayConfig. Precedence: if multiple audio-source tags (file/tones/
- * silence) appear, the last one wins — with a warning. Multiple
- * <play type="dtmf"/> tags behave the same. */
-static PlayConfig parse_play_children(ezxml_t xml_action) {
+/* Fold one <play> tag into cfg. Precedence within one PlayConfig: if
+ * multiple audio-source tags (file/tones/silence) appear, the last one
+ * wins, with a warning. Multiple <play type="dtmf"/> tags behave the same. */
+struct PlayFold {
 	PlayConfig cfg;
-	bool audio_src_set = false;
-	bool dtmf_set = false;
-	for (ezxml_t xml_play = ezxml_child(xml_action, "play"); xml_play; xml_play = xml_play->next) {
-		const char *type_attr = ezxml_attr(xml_play, "type");
-		const char *value_attr = ezxml_attr(xml_play, "value");
-		std::string type = type_attr ? type_attr : "file";
-		std::string value = value_attr ? value_attr : "";
+	bool audio_src_set {false};
+	bool dtmf_set {false};
+};
 
-		if (type == "file") {
-			if (audio_src_set) LOG(logWARNING) << "parse_play_children: overriding previous <play> audio source";
-			cfg.kind = PlayConfig::FILE;
-			if (!value.empty()) cfg.file = value;
-			audio_src_set = true;
-		} else if (type == "tones") {
-			if (audio_src_set) LOG(logWARNING) << "parse_play_children: overriding previous <play> audio source";
-			cfg.kind = PlayConfig::TONES;
-			parse_play_tones_value(value, cfg);
-			if (cfg.freqs.empty()) LOG(logERROR) << "parse_play_children: <play type=tones> value='" << value << "' has no valid frequencies";
-			audio_src_set = true;
-		} else if (type == "silence") {
-			if (audio_src_set) LOG(logWARNING) << "parse_play_children: overriding previous <play> audio source";
-			cfg.kind = PlayConfig::SILENCE;
-			audio_src_set = true;
-		} else if (type == "dtmf") {
-			if (dtmf_set) LOG(logWARNING) << "parse_play_children: overriding previous <play type=dtmf>";
-			cfg.dtmf = value;
-			dtmf_set = true;
-		} else {
-			LOG(logERROR) << "parse_play_children: unknown <play type=\"" << type << "\">";
+static void fold_play_tag(ezxml_t xml_play, PlayFold &f) {
+	const char *type_attr = ezxml_attr(xml_play, "type");
+	const char *value_attr = ezxml_attr(xml_play, "value");
+	std::string type = type_attr ? type_attr : "file";
+	std::string value = value_attr ? value_attr : "";
+	PlayConfig &cfg = f.cfg;
+
+	if (type == "file") {
+		if (f.audio_src_set) LOG(logWARNING) << "parse_play_children: overriding previous <play> audio source";
+		cfg.kind = PlayConfig::FILE;
+		if (!value.empty()) cfg.file = value;
+		f.audio_src_set = true;
+	} else if (type == "tones") {
+		if (f.audio_src_set) LOG(logWARNING) << "parse_play_children: overriding previous <play> audio source";
+		cfg.kind = PlayConfig::TONES;
+		parse_play_tones_value(value, cfg);
+		if (cfg.freqs.empty()) LOG(logERROR) << "parse_play_children: <play type=tones> value='" << value << "' has no valid frequencies";
+		f.audio_src_set = true;
+	} else if (type == "silence") {
+		if (f.audio_src_set) LOG(logWARNING) << "parse_play_children: overriding previous <play> audio source";
+		cfg.kind = PlayConfig::SILENCE;
+		f.audio_src_set = true;
+	} else if (type == "dtmf") {
+		if (f.dtmf_set) LOG(logWARNING) << "parse_play_children: overriding previous <play type=dtmf>";
+		cfg.dtmf = value;
+		f.dtmf_set = true;
+	} else {
+		LOG(logERROR) << "parse_play_children: unknown <play type=\"" << type << "\">";
+	}
+}
+
+/* Walk every <play> child of an <action> element into a PlaySet: tags
+ * without called="..." fold into the default, tags sharing one called
+ * regex fold into one alternative (see PlaySet in action.hh). A tag whose
+ * regex does not compile is logged and dropped. */
+static PlaySet parse_play_children(ezxml_t xml_action) {
+	PlayFold dflt;
+	std::vector<std::pair<std::string, PlayFold>> alts;
+	for (ezxml_t xml_play = ezxml_child(xml_action, "play"); xml_play; xml_play = xml_play->next) {
+		const char *called_attr = ezxml_attr(xml_play, "called");
+		if (!called_attr) {
+			fold_play_tag(xml_play, dflt);
+			continue;
+		}
+		std::string called = called_attr;
+		try {
+			std::regex re(called);
+		} catch (const std::regex_error &e) {
+			LOG(logERROR) << "parse_play_children: <play called=\"" << called << "\"> is not a valid regex (" << e.what() << "), tag ignored";
+			continue;
+		}
+		auto it = std::find_if(alts.begin(), alts.end(),
+			[&called](const std::pair<std::string, PlayFold> &a) { return a.first == called; });
+		if (it == alts.end()) {
+			alts.push_back(std::make_pair(called, PlayFold()));
+			it = alts.end() - 1;
+		}
+		fold_play_tag(xml_play, it->second);
+	}
+	PlaySet set;
+	set.dflt = dflt.cfg;
+	for (auto &a : alts) set.by_called.push_back(std::make_pair(a.first, a.second.cfg));
+	return set;
+}
+
+const PlayConfig &PlaySet::resolve(const string &called) const {
+	for (auto &alt : by_called) {
+		try {
+			if (std::regex_search(called, std::regex(alt.first))) {
+				LOG(logINFO) << "play: called[" << called << "] matches [" << alt.first << "]";
+				return alt.second;
+			}
+		} catch (const std::regex_error &e) {
+			LOG(logERROR) << "play: regex [" << alt.first << "] failed on called[" << called << "]: " << e.what();
 		}
 	}
-	return cfg;
+	if (!by_called.empty())
+		LOG(logINFO) << "play: called[" << called << "] matches no called regex, default <play>";
+	return dflt;
+}
+
+/* The called id of an incoming request: the Request-URI user part for a
+ * sip/sips URI, otherwise the whole URI (a tel: number, say). */
+static std::string request_uri_user(pjsip_msg *msg) {
+	if (!msg || msg->type != PJSIP_REQUEST_MSG || !msg->line.req.uri) return "";
+	pjsip_uri *uri = (pjsip_uri *) pjsip_uri_get_uri(msg->line.req.uri);
+	if (PJSIP_URI_SCHEME_IS_SIP(uri) || PJSIP_URI_SCHEME_IS_SIPS(uri)) {
+		pjsip_sip_uri *sip_uri = (pjsip_sip_uri *) uri;
+		return std::string(sip_uri->user.ptr, sip_uri->user.slen);
+	}
+	char buf[512];
+	int len = pjsip_uri_print(PJSIP_URI_IN_REQ_URI, msg->line.req.uri, buf, sizeof(buf));
+	return len > 0 ? std::string(buf, len) : "";
 }
 
 /* Open a pjmedia_tonegen port seeded with the resolved <play type="tones">
@@ -1362,11 +1427,12 @@ void TestAccount::onIncomingCall(OnIncomingCallParam &iprm) {
 		call->test->force_contact = force_contact;
 		call->test->code = (pjsip_status_code) code;
 		call->test->reason = reason;
-		call->test->play = play;
-		LOG(logINFO) <<__FUNCTION__<<": play kind:" << (int)play.kind
-		             <<" file:" << play.file
-		             <<" freqs:" << play.freqs.size()
-		             <<" dtmf:" << play.dtmf;
+		const PlayConfig &chosen = play.resolve(request_uri_user(pjsip_data->msg_info.msg));
+		call->test->play = chosen;
+		LOG(logINFO) <<__FUNCTION__<<": play kind:" << (int)chosen.kind
+		             <<" file:" << chosen.file
+		             <<" freqs:" << chosen.freqs.size()
+		             <<" dtmf:" << chosen.dtmf;
 		if (wait_state != INV_STATE_NULL)
 			call->test->state = VPT_RUN_WAIT;
 
@@ -1729,7 +1795,7 @@ void Config::createDefaultAccount() {
 	acc_cfg.callConfig.timerUse = PJSUA_SIP_TIMER_INACTIVE;
 
 	TestAccount *acc = createAccount(acc_cfg);
-	LOG(logINFO) <<__FUNCTION__<<" created, default play:"<< acc->play.file <<" TURN:"<< acc_cfg.natConfig.turnEnabled;
+	LOG(logINFO) <<__FUNCTION__<<" created, default play:"<< acc->play.dflt.file <<" TURN:"<< acc_cfg.natConfig.turnEnabled;
 }
 
 TestAccount* Config::createAccount(AccountConfig acc_cfg) {
@@ -1890,12 +1956,14 @@ replay:
 			for (auto &param : params) {
 				action.set_param(param, ezxml_attr(xml_action, param.name.c_str()));
 			}
-			PlayConfig play_cfg = parse_play_children(xml_action);
+			PlaySet play_set = parse_play_children(xml_action);
+			if (!play_set.by_called.empty() && action_type != "accept")
+				LOG(logWARNING) <<__FUNCTION__<< ": <play called=...> is only resolved on accept, ignored on action/" << action_type;
 			if ( action_type.compare("wait") == 0 ) action.do_wait(params);
 			else if ( action_type.compare("message") == 0 ) action.do_message(params, checks, x_hdrs);
 			else if ( action_type.compare("accept_message") == 0 ) action.do_accept_message(params, checks, x_hdrs);
-			else if ( action_type.compare("call") == 0 ) action.do_call(params, checks, x_hdrs, play_cfg);
-			else if ( action_type.compare("accept") == 0 ) action.do_accept(params, checks, x_hdrs, play_cfg);
+			else if ( action_type.compare("call") == 0 ) action.do_call(params, checks, x_hdrs, play_set.dflt);
+			else if ( action_type.compare("accept") == 0 ) action.do_accept(params, checks, x_hdrs, play_set);
 			else if ( action_type.compare("register") == 0 ) action.do_register(params, checks, x_hdrs);
 			else if ( action_type.compare("alert") == 0 ) action.do_alert(params);
 			else if ( action_type.compare("codec") == 0 ) action.do_codec(params);

@@ -98,21 +98,11 @@ void apply_ipv6_account_config(AccountConfig &acc_cfg, const Config *config, con
 		return;
 	}
 	if (explicit_ipv6_transport) {
-#ifdef PJSUA_IPV6_ENABLED_PREFER_IPV6
 		acc_cfg.mediaConfig.ipv6Use = PJSUA_IPV6_ENABLED_PREFER_IPV6;
-
 		LOG(logINFO) << __FUNCTION__ << ": Enabling IPv6 transport and media";
-#else
-		acc_cfg.mediaConfig.ipv6Use = PJSUA_IPV6_ENABLED;
-#endif
 	} else {
-#ifdef PJSUA_IPV6_ENABLED_PREFER_IPV4
 		acc_cfg.mediaConfig.ipv6Use = PJSUA_IPV6_ENABLED_PREFER_IPV4;
-
 		LOG(logINFO) << __FUNCTION__ << ": Enabling IPv6 transport and IPv4 media";
-#else
-		acc_cfg.mediaConfig.ipv6Use = PJSUA_IPV6_ENABLED;
-#endif
 	}
 
 	if (!config->ip_cfg.bound_address.empty()) {
